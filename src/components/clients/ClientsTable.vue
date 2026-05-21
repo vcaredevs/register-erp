@@ -174,7 +174,7 @@ function formatDate(date) {
         :disabled="currentPage === totalPages"
         @click="emit('update:currentPage', currentPage + 1)"
       >
-        Next
+         Next
       </button>
     </div>
   </div>
