@@ -29,8 +29,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 */
 
 $host = "localhost";
-$user = "root";
-$password = "";
+$user = "erp_user";
+$password = "U$eRB!gR0ckDB@2026";
 $database = "beta_erp_db";
 
 $conn = mysqli_connect($host, $user, $password, $database);
