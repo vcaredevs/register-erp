@@ -1,5 +1,5 @@
 <script setup>
-import { ref, nextTick, watch } from "vue";
+import { ref, nextTick, watch, onUnmounted } from "vue";
 import { useSignaturePad } from "../../composables/useSignaturePad.js";
 const API_URL = import.meta.env.VITE_API_URL;
 const props = defineProps({
@@ -10,7 +10,8 @@ const props = defineProps({
 const loading = ref(false);
 const error = ref(null);
 const emit = defineEmits(["close", "submit"]);
-
+const pdfLoaded = ref(false)
+let pdfTimer = null
 const agreed = ref(false);
 
 const {
@@ -33,7 +34,39 @@ watch(
     if (hasSig) hasSig.value = false;
   },
 );
+function blockShortcuts(e) {
+  // Block Ctrl+S (save), Ctrl+P (print), Ctrl+C (copy), Ctrl+A (select all)
+  if (e.ctrlKey && ['s', 'p', 'c', 'a', 'u'].includes(e.key.toLowerCase())) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+}
 
+// ADD to watch when modal opens
+watch(
+  () => props.consent,
+  (val) => {
+    pdfLoaded.value = false
+    clearTimeout(pdfTimer)
+    if (val) {
+      window.addEventListener('keydown', blockShortcuts)
+      pdfTimer = setTimeout(() => {
+        pdfLoaded.value = true
+      }, 4000)
+    } else {
+      window.removeEventListener('keydown', blockShortcuts)
+    }
+    pdfLoaded.value = false
+    agreed.value  = false
+    error.value   = null
+    loading.value = false
+    if (hasSig) hasSig.value = false
+  },
+)
+onUnmounted(() => {
+  clearTimeout(pdfTimer)
+  window.removeEventListener('keydown', blockShortcuts)
+})
 async function onAgreeChange(e) {
   agreed.value = e.target.checked;
   if (agreed.value) {
@@ -101,30 +134,28 @@ async function handleSubmit() {
         <!-- Body -->
         <div class="modal-body">
           <!-- PDF-style document -->
-          <div class="pdf-viewer">
-            <div class="pdf-header">
-              {{ consent.label }}<br />
-              <small>VCL Healthcare — Chennai</small>
-            </div>
-            <p>{{ consent.content }}</p>
-            <br />
-            <p>
-              This document constitutes a formal agreement between the patient /
-              client and VCL Healthcare. By providing your signature, you
-              acknowledge that you have read, understood, and agree to all terms
-              described herein.
-            </p>
-            <br />
-            <p>
-              This consent remains valid unless withdrawn in writing. A copy
-              will be kept in your medical record. You may request a copy at any
-              time from our front desk.
-            </p>
-            <br />
-            <p class="doc-footer">
-              Document version 2.1 — Issued by VCL Healthcare, Tamil Nadu
-            </p>
-          </div>
+     <div class="pdf-frame-wrap">
+  <!-- Transparent overlay — blocks right-click, selection, download button -->
+     <div v-if="!pdfLoaded" class="pdf-loader">
+    <svg class="spin" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <path d="M21 12a9 9 0 11-6.22-8.56"/>
+    </svg>
+    <span>Loading document…</span>
+  </div>
+  <div
+    class="pdf-overlay"
+    @contextmenu.prevent
+    @dragstart.prevent
+    @selectstart.prevent
+  ></div>
+
+  <iframe
+    :src="`https://docs.google.com/viewer?url=${encodeURIComponent(consent.pdfUrl)}&embedded=true`"
+    class="pdf-frame"
+    frameborder="0"
+    sandbox="allow-scripts allow-same-origin"
+  />
+</div>
 
           <!-- Already signed notice (view-only) -->
           <div v-if="viewOnly" class="signed-notice">
@@ -628,4 +659,49 @@ async function handleSubmit() {
   opacity: 0;
   max-height: 0;
 }
+.pdf-frame-wrap {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+  height: 350px;
+  position: relative;   /* ← needed for overlay */
+}
+
+.pdf-frame {
+  width: 100%;
+  height: 100%;
+  display: block;
+  
+}
+
+/* Sits on top of iframe — blocks right-click and toolbar */
+.pdf-overlay {
+ position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 40px;   /* covers only the toolbar area */
+  z-index: 10;
+  background: transparent;
+  cursor: default;
+}
+.pdf-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+ 
+  color: var(--accent);
+  font-size: 13.5px;
+  font-weight: 500;
+  border-radius: 10px;
+  z-index: 5;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin .8s linear infinite; }
 </style>
