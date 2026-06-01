@@ -59,49 +59,47 @@ function handleMobileInput(event) {
 }
 
 async function fetchPincodeDetails(pincode) {
-
   if (pincode.length !== 6) return
 
   try {
-
     const response = await fetch(
       `${API_URL}/api/pincode.php?pincode=${pincode}`
     )
 
-    const result = await response.json()
+    if (!response.ok) return
+
+    const text = await response.text()
+
+    let result
+    try {
+      result = JSON.parse(text)
+    } catch (e) {
+      console.error("Invalid JSON:", text)
+      return
+    }
 
     console.log(result)
 
     if (result.success) {
-
-
-
-
       areas.value = result.areas || []
-district.value=result.district;
-state.value=result.state;
 
+    
 
-
-
-      const matchedState = props.states.find(
-        s => s.name.toLowerCase() === result.state.toLowerCase()
+      const matchedState = props.states?.find(
+        s =>
+          s.name?.toLowerCase().trim() ===
+          result.state?.toLowerCase().trim()
       )
 
-     emit('update:modelValue', {
-    ...props.modelValue,
-
-    district: result.district,
-
-    state: result.state,
-
-    state_id: matchedState ? matchedState.id : ''
-  })
+      emit('update:modelValue', {
+        ...props.modelValue,
+        district: result.district,
+        state: result.state,
+        state_id: matchedState ? matchedState.id : ''
+      })
     }
-
   } catch (err) {
-
-    console.error(err)
+    console.error("PINCODE ERROR:", err)
   }
 }
 function handleDobChange(event) {
@@ -128,13 +126,18 @@ function handleDobChange(event) {
     age: age
   })
 }
-function handlePincodeInput(event) {
+let pincodeTimer
 
+function handlePincodeInput(event) {
   const value = event.target.value
 
   update('zip', value)
 
-  fetchPincodeDetails(value)
+  clearTimeout(pincodeTimer)
+
+  pincodeTimer = setTimeout(() => {
+    fetchPincodeDetails(value)
+  }, 300)
 }
 </script>
 
@@ -321,15 +324,17 @@ function handlePincodeInput(event) {
         </div>
         <div class="field">
           <label>District <span class="req">*</span></label>
-          <input   :value="district" placeholder="District" />
+          <!-- <input   :value="district" placeholder="District" /> -->
+           <input :value="modelValue.district" readonly placeholder="District" />
         </div>
         <div class="field">
           <label>State <span class="req">*</span></label>
-      <input
+          <input :value="modelValue.state" readonly placeholder="State" />
+      <!-- <input
      :value="state"
    
     placeholder="State"
-  />
+  /> -->
         </div>
           <div class="field">
           <label>Marital Status <span class="req">*</span></label>
